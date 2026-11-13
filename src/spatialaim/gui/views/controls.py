@@ -106,6 +106,18 @@ def toggle_button(
     return on
 
 
+def all_genes_toggle(key: str) -> bool:
+    """The "Use all scRNA-seq genes" switch of a reference marker dotplot. Its
+    value is in ``st.session_state[key]`` (default off) before it is drawn, so a
+    figure above it can read that first."""
+    return toggle_button(
+        "Use all scRNA-seq genes",
+        key,
+        help="Rank the reference's marker genes over every scRNA-seq gene instead "
+        "of only the genes shared with the ST data (slower).",
+    )
+
+
 def shared_umap_state() -> bool:
     """The shared-gene-UMAP toggle's current value, readable before its button
     renders (so the plot can be laid out first)."""

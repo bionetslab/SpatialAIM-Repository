@@ -76,6 +76,15 @@ def obs_columns(sc_path_str: str) -> list[str]:
 
 
 @st.cache_data(show_spinner=False, max_entries=demo.cache_entries(8))
+def gene_names(path_str: str) -> list[str]:
+    """An h5ad's gene names, read cheaply (backed mode); empty if unreadable."""
+    try:
+        return data_access.list_genes(Path(path_str))
+    except Exception:  # noqa: BLE001 - an unreadable/absent file just offers nothing
+        return []
+
+
+@st.cache_data(show_spinner=False, max_entries=demo.cache_entries(8))
 def annotation_labels(sc_path_str: str, column: str) -> pd.Series:
     """The reference's labels in annotation ``column``, indexed by cell."""
     return data_access.load_obs_column(Path(sc_path_str), column)

@@ -14,19 +14,24 @@ import streamlit as st
 from anndata import AnnData
 
 from spatialaim.gui import data_access, state_names
-from spatialaim.gui.loaders import load_scaffold
-from spatialaim.gui.render.common import state_palette
+from spatialaim.gui.loaders import gene_names, load_scaffold, load_soft
+from spatialaim.gui.render.common import SpatialContext, state_palette
 from spatialaim.gui.render.headline import (
     render_headline_figure,
     render_reference_umaps_figure,
 )
-from spatialaim.gui.render.markers import render_state_markers_figure
+from spatialaim.gui.render.markers import (
+    render_custom_dotplot,
+    render_state_markers_figure,
+)
 from spatialaim.gui.render.report import render_start_cluster_merge_figure
 from spatialaim.gui.views.annotation import annotation_picker, annotation_plots
 from spatialaim.gui.views.cards import export_popover, plot_card
 from spatialaim.gui.views.cell_type_modal import open_cell_type_dialog, reopened_state
-from spatialaim.gui.views.controls import Controls
+from spatialaim.gui.views.controls import Controls, all_genes_toggle, toggle_button
 from spatialaim.gui.widgets.headline_plot import headline_plot
+
+_ALL_GENES_KEY = "ref_markers_all_genes"
 
 
 @st.dialog("Set cell type names", width="large")
@@ -82,6 +87,76 @@ def _state_names_dialog(
         st.rerun()
     if cancel.button("Cancel", width="stretch", key="namesdlg_cancel"):
         st.rerun()
+
+
+@st.dialog("Custom marker dotplot", width="large")
+def _custom_dotplot_dialog(
+    adata_sc: AnnData, ref_root: Path, ref_mapper: str, args: argparse.Namespace, k: int
+) -> None:
+    """Pick computed cell types and any scRNA-seq genes; draws their dotplot on
+    the reference cells and, for the genes on the ST panel, on the ST spots
+    assigned to those types by ``ref_mapper``."""
+    names = state_names.load(args.output_dir, k)
+    sc_genes = gene_names(str(args.scdata))
+    st_genes = set(gene_names(str(args.stdata)))
+    left, right = st.columns(2)
+    states = left.multiselect(
+        "Cell types",
+        list(range(k)),
+        format_func=lambda s: names.get(s) or f"Cell type {s}",
+        key=f"customdot_states_{k}",
+        placeholder="Choose cell types",
+    )
+    genes = right.multiselect(
+        "Genes",
+        sc_genes,
+        key="customdot_genes",
+        placeholder="Type to search all scRNA-seq genes",
+        help="Shown in this order. Genes not in the ST data appear only in the "
+        "scRNA-seq panel.",
+    )
+    show_st = toggle_button(
+        f"Add ST panel ({ref_mapper})",
+        "customdot_show_st",
+        default=True,
+        help="A second panel over the ST spots, grouped by this method's hard "
+        "assignment, for the chosen genes measured in the ST data.",
+    )
+    if not states or not genes:
+        st.info("Choose at least one cell type and one gene.")
+        return
+    spatial = None
+    if show_st:
+        _P, hard, _conf = load_soft(str(ref_root), k)
+        spatial = SpatialContext(str(args.stdata), hard, None)
+    with st.spinner("Computing…"):
+        fig = render_custom_dotplot(
+            adata_sc,
+            ref_root,
+            k,
+            states,
+            genes,
+            str(args.scdata),
+            spatial=spatial,
+            st_genes=st_genes,
+        )
+    if fig is None:
+        st.info("None of the chosen genes is in the scRNA-seq data.")
+        return
+    st.plotly_chart(fig, width="stretch", key="customdot_fig")
+    missing = [g for g in genes if g not in st_genes]
+    st.caption(
+        "Dot size: fraction of the cell type's cells (spots) expressing the gene. "
+        "Colour: mean lognorm expression, scaled 0–1 per gene across the shown "
+        "cell types."
+        + (f" Not in the ST data: {', '.join(missing)}." if show_st and missing else "")
+    )
+    export_popover(
+        fig,
+        key="customdot_exp",
+        stem=f"custom_dotplot_k{k:03d}_{len(states)}types_{len(genes)}genes"
+        + ("_st" if show_st else ""),
+    )
 
 
 @st.fragment
@@ -171,35 +246,61 @@ def reference_tab(mappers: list[str], args: argparse.Namespace, ctrl: Controls) 
                 value=5,
                 step=1,
                 key="ref_markers_n",
-                help="Top-ranked shared genes shown per computed cell type "
-                "(scanpy rank_genes_groups, Wilcoxon, each type vs. the rest, on "
-                "the lognorm layer).",
+                help="Top-ranked genes shown per computed cell type (scanpy "
+                "rank_genes_groups, Wilcoxon, each type vs. the rest, on the "
+                "lognorm layer): the shared genes, or all scRNA-seq genes.",
             )
+            # The toggle sits in the row below the figure but decides it, so its
+            # value is read here; toggle_button flips it before the rerun.
+            all_genes = bool(st.session_state.get(_ALL_GENES_KEY, False))
             fig_mk = render_state_markers_figure(
-                adata_sc, ref_root, ctrl.k, n_genes=int(n_genes)
+                adata_sc,
+                ref_root,
+                ctrl.k,
+                n_genes=int(n_genes),
+                sc_path=str(args.scdata) if all_genes else None,
             )
             if fig_mk is None:
                 st.info(
-                    "Marker genes need at least two shared genes and two cell types "
+                    "Marker genes need at least two genes and two cell types "
                     "with two or more cells each."
                 )
             else:
-                plot_card(
-                    fig_mk,
-                    key="ref_markers",
-                    stem=f"reference_marker_genes_k{ctrl.k:03d}_n{int(n_genes)}",
-                    caption="Dot size: fraction of the cell type's cells expressing "
-                    "the gene. Colour: mean lognorm expression, scaled 0–1 per gene "
+                st.plotly_chart(fig_mk, width="stretch", key="ref_markers")
+                st.caption(
+                    "Dot size: fraction of the cell type's cells expressing the "
+                    "gene. Colour: mean lognorm expression, scaled 0–1 per gene "
                     "across cell types. Hover for the Wilcoxon score and adjusted "
-                    "p-value.",
+                    "p-value."
                 )
-            if st.button(
-                "Set cell type names",
-                icon=":material/edit:",
-                key="ref_name_states",
-                help="Give the computed cell types names, used everywhere in the UI.",
-            ):
-                _state_names_dialog(adata_sc, ref_root, args.output_dir, ctrl.k)
+            row = st.container(
+                horizontal=True, gap="small", vertical_alignment="center"
+            )
+            with row:
+                if fig_mk is not None:
+                    export_popover(
+                        fig_mk,
+                        key="ref_markers_exp",
+                        stem=f"reference_marker_genes_k{ctrl.k:03d}_n{int(n_genes)}"
+                        + ("_allgenes" if all_genes else ""),
+                    )
+                if st.button(
+                    "Set cell type names",
+                    icon=":material/edit:",
+                    key="ref_name_states",
+                    help="Give the computed cell types names, used everywhere in "
+                    "the UI.",
+                ):
+                    _state_names_dialog(adata_sc, ref_root, args.output_dir, ctrl.k)
+                if st.button(
+                    "Custom dotplot",
+                    icon=":material/scatter_plot:",
+                    key="ref_custom_dotplot",
+                    help="Choose cell types and genes (any scRNA-seq gene) for a "
+                    "dotplot of the reference cells and the assigned ST spots.",
+                ):
+                    _custom_dotplot_dialog(adata_sc, ref_root, ref_mapper, args, ctrl.k)
+                all_genes_toggle(_ALL_GENES_KEY)
     with st.expander("Start clusters merged per cell type", expanded=False):
         plot_card(
             render_start_cluster_merge_figure(adata_sc, ref_root, ctrl.k),

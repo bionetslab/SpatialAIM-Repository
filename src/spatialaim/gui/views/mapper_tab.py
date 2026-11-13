@@ -23,6 +23,7 @@ from spatialaim.gui.views.cell_type_modal import open_cell_type_dialog, reopened
 from spatialaim.gui.views.choose_k import render_choose_k
 from spatialaim.gui.views.controls import (
     Controls,
+    all_genes_toggle,
     shared_umap_state,
     shared_umap_toggle,
     toggle_button,
@@ -309,26 +310,41 @@ def _state_markers_card(
 
         # The reference tab's card, for direct comparison (same K and gene count).
         st.markdown("**Reference (scRNA-seq) for comparison**")
+        # Read before drawing: the toggle sits in the row below the figure.
+        all_genes_key = f"tab_{mapper}_ref_markers_all_genes"
+        all_genes = bool(st.session_state.get(all_genes_key, False))
         fig_ref = render_state_markers_figure(
-            adata_sc, root, k, n_genes=int(n_genes), marker_types=marker_types
+            adata_sc,
+            root,
+            k,
+            n_genes=int(n_genes),
+            marker_types=marker_types,
+            sc_path=str(args.scdata) if all_genes else None,
         )
         if fig_ref is None and marker_types is not None:
             st.info("No marker genes for the selected cell types.")
-            return
-        if fig_ref is None:
+        elif fig_ref is None:
             st.info(
-                "Marker genes need at least two shared genes and two cell types "
+                "Marker genes need at least two genes and two cell types "
                 "with two or more cells each."
             )
-            return
-        plot_card(
-            fig_ref,
-            key=f"tab_{mapper}_ref_markers",
-            stem=f"reference_marker_genes_k{k:03d}_n{int(n_genes)}{sel}",
-            caption="Dot size: fraction of the cell type's cells expressing the "
-            "gene. Colour: mean lognorm expression, scaled 0–1 per gene across "
-            "cell types. Hover for the Wilcoxon score and adjusted p-value.",
-        )
+        else:
+            st.plotly_chart(fig_ref, width="stretch", key=f"tab_{mapper}_ref_markers")
+            st.caption(
+                "Dot size: fraction of the cell type's cells expressing the "
+                "gene. Colour: mean lognorm expression, scaled 0–1 per gene across "
+                "cell types. Hover for the Wilcoxon score and adjusted p-value."
+            )
+        row = st.container(horizontal=True, gap="small", vertical_alignment="center")
+        with row:
+            if fig_ref is not None:
+                export_popover(
+                    fig_ref,
+                    key=f"tab_{mapper}_ref_markers_exp",
+                    stem=f"reference_marker_genes_k{k:03d}_n{int(n_genes)}{sel}"
+                    + ("_allgenes" if all_genes else ""),
+                )
+            all_genes_toggle(all_genes_key)
 
 
 def _render_progress(mapper: str, run: compute.MapperRun) -> None:

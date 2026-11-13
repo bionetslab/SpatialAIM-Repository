@@ -285,6 +285,30 @@ def load_spatial_lognorm(st_path: Path, genes: list[str]):
     return sp.csr_matrix(adata[:, genes].X, dtype=np.float32)
 
 
+def list_genes(path: Path) -> list[str]:
+    """The gene names (``var_names``) of an h5ad, read in backed mode."""
+    adata = ad.read_h5ad(path, backed="r")
+    try:
+        return adata.var_names.astype(str).tolist()
+    finally:
+        if adata.isbacked:
+            adata.file.close()
+
+
+def load_reference_lognorm(sc_path: Path):
+    """The scRNA-seq file over all its genes, normalised like the sweep's
+    lognorm layer (``normalize_total(1e4)``, then ``log1p``): ``(CSR float32
+    cells x genes, gene names, cell names)``."""
+    adata = ad.read_h5ad(sc_path)
+    sc.pp.normalize_total(adata, target_sum=1e4)
+    sc.pp.log1p(adata)
+    return (
+        sp.csr_matrix(adata.X, dtype=np.float32),
+        adata.var_names.astype(str).tolist(),
+        adata.obs_names.to_numpy(),
+    )
+
+
 def start_clustering_path(root: Path) -> Path | None:
     """The ``start_clustering.h5ad`` of the run root's start (in the start folder,
     one level up, or in the run root itself in older outputs), or ``None`` if

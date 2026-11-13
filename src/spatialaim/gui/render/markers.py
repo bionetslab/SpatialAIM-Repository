@@ -1,7 +1,7 @@
 """
 Marker genes per computed cell type (Wilcoxon, each type vs. the rest, over the
-shared genes) in the reference and, per mapper, among the ST spots assigned to
-it; plus the per-gene expression lookups the cell-type modal plots.
+shared genes, or optionally all scRNA-seq genes) in the reference and, per
+mapper, among the ST spots assigned to it; plus the per-gene expression lookups the cell-type modal plots.
 """
 
 from __future__ import annotations
@@ -237,6 +237,19 @@ def _spatial_lognorm(st_path_str: str, genes: tuple[str, ...]):
         return _lognorm[key]
 
 
+def _sc_lognorm_all(sc_path_str: str):
+    """The scRNA-seq file's lognorm over all its genes (see
+    ``data_access.load_reference_lognorm``), loaded once per file; safe from the
+    worker thread."""
+    key = ("sc_all", sc_path_str)
+    with _lognorm_lock:
+        if key not in _lognorm:
+            _lognorm[key] = data_access.load_reference_lognorm(Path(sc_path_str))
+            while len(_lognorm) > _cap(2, 4):
+                _lognorm.popitem(last=False)
+        return _lognorm[key]
+
+
 _ref_cache: dict[int, tuple[AnnData, tuple[str, ...], object]] = {}
 
 
@@ -253,14 +266,42 @@ def _ref_lognorm(adata_sc: AnnData, genes: list[str]):
 
 
 def _job(
-    adata_sc: AnnData, root: Path, k: int, spatial: SpatialContext | None
+    adata_sc: AnnData,
+    root: Path,
+    k: int,
+    spatial: SpatialContext | None,
+    sc_path: str | None = None,
 ) -> tuple[tuple, Callable[[], dict | None]]:
     """The store key and the ranking function of one ranking: the reference one
     (per computed cell type, over the shared genes on the all-gene lognorm
-    layer), or with ``spatial`` the ST one (per *assigned* cell type, on the ST
-    lognorm). Everything the function reads from the scaffold is taken here, in
-    the calling thread, so the worker never touches the shared scaffold."""
+    layer; with ``sc_path`` over all genes of that scRNA-seq file instead), or
+    with ``spatial`` the ST one (per *assigned* cell type, on the ST lognorm).
+    Everything the function reads from the scaffold is taken here, in the
+    calling thread, so the worker never touches the shared scaffold."""
     genes = shared_genes(adata_sc)
+    if spatial is None and sc_path is not None:
+        key = ("ref_all", str(root), int(k), sc_path)
+        cut = load_start_cluster_to_state(data_access.k_dir(Path(root), k))
+        states = cut[adata_sc.obs[OBS_START_CLUSTER].astype(int).to_numpy()]
+        cells = adata_sc.obs_names.to_numpy()
+
+        def fn_all() -> dict | None:
+            X, all_genes, sc_cells = _sc_lognorm_all(sc_path)
+            # The scaffold keeps the file's cells in order; reindex if not.
+            if not np.array_equal(sc_cells, cells):
+                rows = pd.Index(sc_cells).get_indexer(cells)
+                if (rows < 0).any():
+                    logger.warning(
+                        "All-gene markers skipped: %d scaffold cells not in %s.",
+                        int((rows < 0).sum()),
+                        sc_path,
+                    )
+                    return None
+                X = X[rows]
+            return _rank_markers(X, states.astype(int), all_genes)
+
+        return key, fn_all
+
     if spatial is None:
         key = ("ref", str(root), int(k))
         cut = load_start_cluster_to_state(data_access.k_dir(Path(root), k))
@@ -295,12 +336,17 @@ def _job(
 
 
 def _markers(
-    adata_sc: AnnData, root: Path, k: int, spatial: SpatialContext | None
+    adata_sc: AnnData,
+    root: Path,
+    k: int,
+    spatial: SpatialContext | None,
+    sc_path: str | None = None,
 ) -> dict | None:
-    """The reference ranking, or the spatial one when ``spatial`` is given
-    (``None`` when impossible); waits for it."""
+    """The reference ranking (over all genes of ``sc_path`` if given), or the
+    spatial one when ``spatial`` is given (``None`` when impossible); waits for
+    it."""
     with st.spinner("Ranking marker genes…"):
-        return _get(*_job(adata_sc, root, k, spatial))
+        return _get(*_job(adata_sc, root, k, spatial, sc_path))
 
 
 def _markers_now(
@@ -484,6 +530,182 @@ def spatial_gene_expression(
     return to_dense(X[:, genes.index(gene)]).ravel()
 
 
+def _mean_frac(
+    X, labels: np.ndarray, states: list[int]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Mean and fraction > 0 of each column of ``X`` per state (states x cols)."""
+    mean = np.zeros((len(states), X.shape[1]))
+    frac = np.zeros_like(mean)
+    for i, s in enumerate(states):
+        block = X[labels == s]
+        if block.shape[0]:
+            mean[i] = np.asarray(block.mean(axis=0)).ravel()
+            frac[i] = np.asarray((block > 0).mean(axis=0)).ravel()
+    return mean, frac
+
+
+def render_custom_dotplot(
+    adata_sc: AnnData,
+    root: Path,
+    k: int,
+    states: list[int],
+    genes: list[str],
+    sc_path: str,
+    *,
+    spatial: SpatialContext | None = None,
+    st_genes: Collection[str] = (),
+) -> go.Figure | None:
+    """Dotplot of chosen ``genes`` over chosen computed cell types ``states``:
+    the reference cells (lognorm over all genes of ``sc_path``) and, with
+    ``spatial``, a second panel of the ST spots grouped by their hard assignment
+    over the chosen genes that are in ``st_genes``. Dot area = fraction of the
+    row's cells (spots) expressing the gene; colour = mean lognorm, min-max
+    scaled per gene across the shown rows. ``None`` without states or genes."""
+    if not states or not genes:
+        return None
+    states = sorted(int(s) for s in states)
+    names = names_for(root, k)
+    palette = state_palette(k)
+
+    cut = load_start_cluster_to_state(data_access.k_dir(Path(root), k))
+    labels = cut[adata_sc.obs[OBS_START_CLUSTER].astype(int).to_numpy()]
+    X, all_genes, sc_cells = _sc_lognorm_all(sc_path)
+    cells = adata_sc.obs_names.to_numpy()
+    if not np.array_equal(sc_cells, cells):
+        rows = pd.Index(sc_cells).get_indexer(cells)
+        if (rows < 0).any():
+            raise ValueError(f"{int((rows < 0).sum())} scaffold cells not in {sc_path}")
+        X = X[rows]
+    col = pd.Index(all_genes).get_indexer(genes)
+    keep = col >= 0
+    sc_genes = [g for g, ok in zip(genes, keep) if ok]
+    panels = [
+        ("scRNA-seq", "cells", sc_genes, *_mean_frac(X[:, col[keep]], labels, states))
+    ]
+    if spatial is not None:
+        sp_genes = [g for g in genes if g in set(st_genes)]
+        Xs = _spatial_lognorm(spatial.st_path, tuple(sp_genes)) if sp_genes else None
+        if Xs is not None and Xs.shape[0] == len(spatial.hard):
+            panels.append(
+                (
+                    "ST",
+                    "spots",
+                    sp_genes,
+                    *_mean_frac(Xs, np.asarray(spatial.hard), states),
+                )
+            )
+    if not sc_genes:
+        return None
+
+    from plotly.subplots import make_subplots
+
+    fig = make_subplots(
+        rows=1,
+        cols=len(panels),
+        shared_yaxes=True,
+        column_widths=[max(len(p[2]), 1) for p in panels],
+        horizontal_spacing=0.06 if len(panels) > 1 else 0.0,
+        subplot_titles=[f"{p[0]} ({len(p[2])} genes)" for p in panels],
+    )
+    row_names = [state_label(s, names) for s in states]
+    for c, (_title, obs_word, pgenes, mean, frac) in enumerate(panels, start=1):
+        lo, hi = mean.min(axis=0), mean.max(axis=0)
+        scaled = (mean - lo) / np.where(hi > lo, hi - lo, 1.0)
+        n_rows, n_cols = mean.shape
+        custom = np.empty((n_rows * n_cols, 4), dtype=object)
+        custom[:, 0] = np.repeat(row_names, n_cols)
+        custom[:, 1] = np.tile(pgenes, n_rows)
+        custom[:, 2] = frac.ravel()
+        custom[:, 3] = mean.ravel()
+        fig.add_trace(
+            go.Scatter(
+                x=np.tile(np.arange(n_cols), n_rows),
+                y=np.repeat(np.arange(n_rows), n_cols),
+                mode="markers",
+                marker=dict(
+                    size=_DOT_MAX_PX * np.sqrt(frac.ravel()),
+                    color=scaled.ravel(),
+                    colorscale="Reds",
+                    cmin=0.0,
+                    cmax=1.0,
+                    line=dict(width=0.5, color="rgba(80,80,80,0.6)"),
+                    showscale=c == 1,
+                    colorbar=dict(
+                        title=dict(text="Mean expr.<br>(scaled)", side="top"),
+                        thickness=12,
+                        lenmode="pixels",
+                        len=_COLORBAR_PX,
+                        y=1.0,
+                        yanchor="top",
+                    ),
+                ),
+                customdata=custom,
+                hovertemplate=(
+                    "%{customdata[0]}<br><b>%{customdata[1]}</b>"
+                    f"<br>expressed in %{{customdata[2]:.0%}} of {obs_word}"
+                    "<br>mean lognorm %{customdata[3]:.2f}<extra></extra>"
+                ),
+                showlegend=False,
+            ),
+            row=1,
+            col=c,
+        )
+        fig.update_xaxes(
+            tickmode="array",
+            tickvals=list(range(n_cols)),
+            ticktext=pgenes,
+            tickangle=-90,
+            range=[-0.7, n_cols - 0.3],
+            showgrid=False,
+            zeroline=False,
+            row=1,
+            col=c,
+        )
+    for f in (0.2, 0.4, 0.6, 0.8, 1.0):
+        fig.add_trace(
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                marker=dict(
+                    size=_DOT_MAX_PX * np.sqrt(f), color="#888", line=dict(width=0)
+                ),
+                name=f"{f:.0%}",
+                hoverinfo="skip",
+            )
+        )
+    n_rows = len(states)
+    fig.update_yaxes(
+        tickmode="array",
+        tickvals=list(range(n_rows)),
+        ticktext=[
+            f'<span style="color:{hex_color(palette.get(s))};font-size:22px">●</span>'
+            f" {state_label(s, names)}"
+            for s in states
+        ],
+        range=[n_rows - 0.5, -0.5],
+        showgrid=False,
+        zeroline=False,
+    )
+    margins = _DOTPLOT_MARGIN["t"] + _DOTPLOT_MARGIN["b"]
+    height = max(n_rows * 30 + 190, margins + _COLORBAR_PX + 30 + _SIZE_LEGEND_PX)
+    plot_px = height - margins
+    base_layout(
+        fig,
+        height=height,
+        legend=dict(
+            title=dict(text="Fraction<br>expressing"),
+            itemsizing="trace",
+            x=1.02,
+            xanchor="left",
+            y=1.0 - (_COLORBAR_PX + 30) / plot_px,
+            yanchor="top",
+        ),
+        margin=dict(_DOTPLOT_MARGIN, t=40),
+    )
+    return fig
+
+
 # Largest dot diameter (px) of the marker dotplot; a dot's *area* is proportional
 # to the fraction of the row's cells expressing the gene, as in scanpy's dotplot.
 _DOT_MAX_PX = 16.0
@@ -506,10 +728,12 @@ def render_state_markers_figure(
     n_genes: int = 5,
     spatial: SpatialContext | None = None,
     marker_types: Collection[int] | None = None,
+    sc_path: str | None = None,
 ) -> go.Figure | None:
     """Dotplot of each computed cell type's top ``n_genes`` marker genes
-    (``rank_genes_groups``, Wilcoxon vs. rest, shared genes), in the style of
-    scanpy's ``rank_genes_groups_dotplot(standard_scale="var")``.
+    (``rank_genes_groups``, Wilcoxon vs. rest, shared genes — or, with
+    ``sc_path`` and no ``spatial``, all genes of that scRNA-seq file), in the
+    style of scanpy's ``rank_genes_groups_dotplot(standard_scale="var")``.
 
     Rows are cell types; columns are each tested type's markers in turn (a gene
     can recur under several types), grouped under a bar in that type's colour.
@@ -521,7 +745,7 @@ def render_state_markers_figure(
     types, so a lone row keeps its contrast. Returns ``None`` when the ranking
     is unavailable (see ``_job``) or no column is left.
     """
-    mk = _markers(adata_sc, root, k, spatial)
+    mk = _markers(adata_sc, root, k, spatial, sc_path)
     if mk is None:
         return None
     obs_word = "cells" if spatial is None else "spots"
