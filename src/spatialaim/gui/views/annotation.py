@@ -123,8 +123,9 @@ def annotation_plots(
 ) -> None:
     """The annotation row: ``column`` on the UMAP(s), plus (given ``mapper`` and
     ``coords``) the spatial map of that mapper's annotation start if it has been
-    computed. The plotted labels do not depend on K; with ``state_root`` and
-    ``k`` each type takes the colour of its dominant computed cell type there."""
+    computed (else its column stays empty). The plotted labels do not depend on
+    K; with ``state_root`` and ``k`` each type takes the colour of its dominant
+    computed cell type there."""
     labels = annotation_labels(str(args.scdata), column)
     per_cell = labels.reindex(adata_sc.obs_names)
     if per_cell.isna().any():
@@ -151,5 +152,7 @@ def annotation_plots(
         show_shared_umap=show_shared_umap,
         reference_layout=reference_layout,
         colors=colors,
+        # Keep the mapping's column (empty if not computed) under the spatial plot.
+        reserve_spatial=coords is not None,
     )
     st.plotly_chart(fig, width="stretch", key=f"{key_prefix}_ann_plot")

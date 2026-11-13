@@ -191,10 +191,11 @@ def explore_page(ctx: ViewContext) -> None:
     best = best_k_all(root) if done else None
     ctrl = None
     if ks:
+        pareto = pareto_ks(root)
         with col_k:
-            k = k_slider(ks, best)
+            k = k_slider(ks, best, pareto)
         with col_nav:
-            k_nav_buttons(ks, k, best, pareto_ks(root))
+            k_nav_buttons(ks, k, best, pareto)
         ctrl = Controls(k)
         note = (
             " (best on all criteria)"

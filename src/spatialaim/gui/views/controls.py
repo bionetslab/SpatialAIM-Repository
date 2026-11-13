@@ -9,6 +9,7 @@ not render it, and the chosen K and toggle should survive a trip to another page
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import NamedTuple
 
 import streamlit as st
@@ -32,10 +33,13 @@ class Controls(NamedTuple):
     k: int
 
 
-def k_slider(ks: list[int], default_k: int | None = None) -> int:
+def k_slider(
+    ks: list[int], default_k: int | None = None, pareto: Sequence[int] = ()
+) -> int:
     """The K slider over ``ks``. It keeps the K on show while the options stay the
     same; when they change (another start or mapper), it moves to the same K if
-    offered, else to ``default_k`` (else the first option)."""
+    offered, else to ``default_k`` (else the first option). The ``pareto`` Ks get
+    a dot below the track."""
     if st.session_state.get(_VIEW_KS) != ks:
         st.session_state[_VIEW_KS] = list(ks)
         k = st.session_state.get(_VIEW_K)
@@ -44,27 +48,36 @@ def k_slider(ks: list[int], default_k: int | None = None) -> int:
         st.session_state[_K_KEY] = {"value": ks.index(k)}
     remembered = st.session_state.get(_VIEW_K)
     value = remembered if remembered in ks else default_k
-    k = int(live_select_slider("K (number of cell types)", ks, value, key=_K_KEY))
+    k = int(
+        live_select_slider(
+            "K (number of cell types)",
+            ks,
+            value,
+            key=_K_KEY,
+            marks=pareto,
+            marks_title="Pareto-optimal",
+        )
+    )
     st.session_state[_VIEW_K] = k
     return k
 
 
 def k_nav_buttons(ks: list[int], k: int, best: int | None, pareto: list[int]) -> None:
-    """Three buttons beside the K slider: the next lower Pareto-optimal K, back to
-    the best K on all criteria, and the next higher Pareto-optimal K. Each is disabled
-    when it has nowhere to go."""
+    """Three buttons beside the K slider: the next lower and next higher
+    Pareto-optimal K, then back to the best K on all criteria (the one that wraps to a
+    new row when space is tight). Each is disabled when it has nowhere to go."""
     lower = max((p for p in pareto if p < k and p in ks), default=None)
     higher = min((p for p in pareto if p > k and p in ks), default=None)
     row = st.container(horizontal=True, gap="small")
     for label, target, key, help_ in (
         ("← Pareto K", lower, "k_nav_lower", "Next lower Pareto-optimal K"),
+        ("Pareto K →", higher, "k_nav_higher", "Next higher Pareto-optimal K"),
         (
             "↺ Best K",
             best if best != k else None,
             "k_nav_best",
             "Best K on all criteria",
         ),
-        ("Pareto K →", higher, "k_nav_higher", "Next higher Pareto-optimal K"),
     ):
         row.button(
             label,

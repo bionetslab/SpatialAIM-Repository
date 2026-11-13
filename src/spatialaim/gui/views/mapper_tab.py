@@ -277,8 +277,9 @@ def _state_markers_card(
         )
         if marker_types is not None:
             st.caption(
-                "Only the cell types shown in the plot above; "
-                "left click there to change the selection."
+                "Ranked among the cell types shown in the plot above only "
+                "(each vs. the rest of them); left click there to change the "
+                "selection."
             )
         fig_mk = render_state_markers_figure(
             adata_sc,

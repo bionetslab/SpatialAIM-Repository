@@ -120,6 +120,26 @@ input.range::-moz-range-thumb {
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
+/* Optional marks (e.g. the Pareto-optimal Ks): small dots just below the
+   track, each centred under its option the way the bubble is over the thumb. */
+.marks {
+  position: relative;
+  height: 6px;
+  margin-top: 3px;
+}
+.marks:empty {
+  display: none;
+}
+.mark {
+  position: absolute;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fill);
+  opacity: 0.6;
+  transform: translateX(-50%);
+}
 .ends {
   display: flex;
   justify-content: space-between;
@@ -136,6 +156,7 @@ _HTML = """
   <div class="track-area">
     <div class="bubble"></div>
     <input class="range" type="range" />
+    <div class="marks"></div>
     <div class="ends"><span class="end-min"></span><span class="end-max"></span></div>
   </div>
 </div>
@@ -150,6 +171,7 @@ export default function (component) {
   const input = parentElement.querySelector(".range")
   const endMin = parentElement.querySelector(".end-min")
   const endMax = parentElement.querySelector(".end-max")
+  const marks = parentElement.querySelector(".marks")
   if (!input) return
 
   const d = data || {}
@@ -174,14 +196,28 @@ export default function (component) {
   endMin.textContent = fmt(min)
   endMax.textContent = fmt(max)
 
+  // Thumb-corrected horizontal position of value v, as for the bubble.
+  const pos = (v) => {
+    const pct = max > min ? ((v - min) / (max - min)) * 100 : 0
+    return `calc(${pct}% + ${(0.5 - pct / 100) * THUMB}px)`
+  }
+
+  marks.replaceChildren()
+  for (const m of d.marks || []) {
+    const dot = document.createElement("div")
+    dot.className = "mark"
+    dot.style.left = pos(Number(m))
+    dot.title = `${fmt(Number(m))}${d.marksTitle ? " · " + d.marksTitle : ""}`
+    marks.appendChild(dot)
+  }
+
   // Drive the WebKit fill via --pct (the ::track gradient reads it) + position the
   // value bubble over the thumb. Firefox fills natively via ::-moz-range-progress.
   const paint = (v) => {
     const pct = max > min ? ((v - min) / (max - min)) * 100 : 0
     input.style.setProperty("--pct", String(pct))
-    // Correct for thumb width so the bubble stays centred over the handle.
-    const offset = (0.5 - pct / 100) * THUMB
-    bubble.style.left = `calc(${pct}% + ${offset}px)`
+    // Corrected for thumb width so the bubble stays centred over the handle.
+    bubble.style.left = pos(v)
     bubble.textContent = fmt(v)
   }
 
@@ -235,6 +271,7 @@ def live_slider(
             "decimals": decimals,
             "prefix": prefix,
             "options": None,
+            "marks": [],
         },
         default={"value": cur},
         on_value_change=lambda: None,
@@ -243,11 +280,15 @@ def live_slider(
     return min(max(v, min_value), max_value)
 
 
-def live_select_slider(label: str, options, value, key: str):
+def live_select_slider(
+    label: str, options, value, key: str, *, marks=(), marks_title: str = ""
+):
     """A discrete slider over ``options`` that updates live while dragging.
 
     Emits the selected option's index and maps it back to the option value, so
-    non-contiguous option sets (e.g. a K range with a step) work correctly.
+    non-contiguous option sets (e.g. a K range with a step) work correctly. Each
+    option in ``marks`` gets a small dot below the track (hover: the option and
+    ``marks_title``).
     """
     options = list(options)
     if not options:
@@ -272,6 +313,8 @@ def live_select_slider(label: str, options, value, key: str):
             "decimals": 0,
             "prefix": "",
             "options": [str(o) for o in options],
+            "marks": [i for i, o in enumerate(options) if o in set(marks)],
+            "marksTitle": marks_title,
         },
         default={"value": idx},
         on_value_change=lambda: None,

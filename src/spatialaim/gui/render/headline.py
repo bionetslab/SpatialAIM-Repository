@@ -214,6 +214,7 @@ def render_annotation_figure(
     reference_layout: bool = False,
     colors: dict[str, str] | None = None,
     dot_size: float = 3.0,
+    reserve_spatial: bool = False,
 ) -> go.Figure:
     """The annotation ``labels`` (one per scaffold cell) on the reference UMAP(s)
     and, given ``coords`` and ``st_labels``, the annotation start's identity-cut
@@ -223,6 +224,9 @@ def render_annotation_figure(
     With ``reference_layout`` the panels line up under
     ``render_reference_umaps_figure``: an empty first column (under the start
     clustering), then the all-gene and the shared-gene UMAP, at its height.
+
+    With ``reserve_spatial`` and no mapping to draw, an empty column takes the
+    spatial panel's place, so the UMAPs still line up under the headline figure.
 
     ``colors`` (type -> hex) overrides the default tab20-by-type colours; a type
     it leaves out is drawn grey."""
@@ -266,6 +270,8 @@ def render_annotation_figure(
         panels.append(all_gene)
     if coords is not None and st_labels is not None:
         panels.append((f"Mapped {annotation}", coords, st_labels, True))
+    elif reserve_spatial:
+        panels.append(None)
 
     n_cols = len(panels)
     fig = make_subplots(

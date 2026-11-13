@@ -193,7 +193,12 @@ def reference_tab(mappers: list[str], args: argparse.Namespace, ctrl: Controls) 
         return
 
     fig_umaps = render_reference_umaps_figure(adata_sc, ref_root, ctrl.k)
-    menu_state, _shown = headline_plot(fig_umaps, key="ref_umaps", context_menu=True)
+    # Every left-click toggle reruns, so the marker dotplot follows the selection.
+    menu_state, shown = headline_plot(
+        fig_umaps, key="ref_umaps", context_menu=True, report_k=ctrl.k
+    )
+    if shown is not None and shown >= set(range(ctrl.k)):
+        shown = None  # all shown: no filter
     # The annotation row (if shown) sits between the UMAPs and the caption.
     annotation_slot = st.container()
     if menu_state is None:
@@ -253,14 +258,23 @@ def reference_tab(mappers: list[str], args: argparse.Namespace, ctrl: Controls) 
             # The toggle sits in the row below the figure but decides it, so its
             # value is read here; toggle_button flips it before the rerun.
             all_genes = bool(st.session_state.get(_ALL_GENES_KEY, False))
+            if shown is not None:
+                st.caption(
+                    "Ranked among the cell types shown in the plot above only "
+                    "(each vs. the rest of them); left click there to change "
+                    "the selection."
+                )
             fig_mk = render_state_markers_figure(
                 adata_sc,
                 ref_root,
                 ctrl.k,
                 n_genes=int(n_genes),
                 sc_path=str(args.scdata) if all_genes else None,
+                marker_types=shown,
             )
-            if fig_mk is None:
+            if fig_mk is None and shown is not None:
+                st.info("No marker genes for the selected cell types.")
+            elif fig_mk is None:
                 st.info(
                     "Marker genes need at least two genes and two cell types "
                     "with two or more cells each."
@@ -282,6 +296,11 @@ def reference_tab(mappers: list[str], args: argparse.Namespace, ctrl: Controls) 
                         fig_mk,
                         key="ref_markers_exp",
                         stem=f"reference_marker_genes_k{ctrl.k:03d}_n{int(n_genes)}"
+                        + (
+                            ""
+                            if shown is None
+                            else "_types" + "-".join(str(s) for s in sorted(shown))
+                        )
                         + ("_allgenes" if all_genes else ""),
                     )
                 if st.button(

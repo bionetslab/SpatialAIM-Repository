@@ -46,7 +46,9 @@ warnings.filterwarnings(
 )
 
 
-def _rank_markers(X, labels: np.ndarray, genes: list[str]) -> dict | None:
+def _rank_markers(
+    X, labels: np.ndarray, genes: list[str], subset: frozenset[int] | None = None
+) -> dict | None:
     """Marker genes per label: scanpy ``rank_genes_groups`` (Wilcoxon, each label
     vs. the rest) over the columns of ``X`` (lognorm, observations x ``genes``)
     — the scanpy clustering tutorial's recipe.
@@ -56,9 +58,13 @@ def _rank_markers(X, labels: np.ndarray, genes: list[str]) -> dict | None:
     each) exist. ``ranked`` maps each tested label to gene indices by decreasing
     score; ``score``/``padj`` are (labels x genes), NaN for an untested
     label; ``mean`` (mean lognorm, zeros included) and ``frac`` (fraction > 0)
-    feed the dotplot.
+    feed the dotplot. With ``subset`` only the observations of those labels
+    enter (ranking, "rest" and dotplot values alike).
     """
     labels = np.asarray(labels).astype(int)
+    if subset is not None:
+        rows = np.isin(labels, np.fromiter(subset, dtype=int))
+        X, labels = X[rows], labels[rows]
     states = sorted(np.unique(labels).tolist())
     counts = {s: int((labels == s).sum()) for s in states}
     # rank_genes_groups needs >= 2 observations per tested group and >= 2 groups.
@@ -271,16 +277,19 @@ def _job(
     k: int,
     spatial: SpatialContext | None,
     sc_path: str | None = None,
+    subset: frozenset[int] | None = None,
 ) -> tuple[tuple, Callable[[], dict | None]]:
     """The store key and the ranking function of one ranking: the reference one
     (per computed cell type, over the shared genes on the all-gene lognorm
     layer; with ``sc_path`` over all genes of that scRNA-seq file instead), or
     with ``spatial`` the ST one (per *assigned* cell type, on the ST lognorm).
     Everything the function reads from the scaffold is taken here, in the
-    calling thread, so the worker never touches the shared scaffold."""
+    calling thread, so the worker never touches the shared scaffold. With
+    ``subset`` only the cells (spots) of those cell types are ranked."""
     genes = shared_genes(adata_sc)
+    sub = None if subset is None else tuple(sorted(int(t) for t in subset))
     if spatial is None and sc_path is not None:
-        key = ("ref_all", str(root), int(k), sc_path)
+        key = ("ref_all", str(root), int(k), sc_path, sub)
         cut = load_start_cluster_to_state(data_access.k_dir(Path(root), k))
         states = cut[adata_sc.obs[OBS_START_CLUSTER].astype(int).to_numpy()]
         cells = adata_sc.obs_names.to_numpy()
@@ -298,12 +307,12 @@ def _job(
                     )
                     return None
                 X = X[rows]
-            return _rank_markers(X, states.astype(int), all_genes)
+            return _rank_markers(X, states.astype(int), all_genes, subset)
 
         return key, fn_all
 
     if spatial is None:
-        key = ("ref", str(root), int(k))
+        key = ("ref", str(root), int(k), sub)
         cut = load_start_cluster_to_state(data_access.k_dir(Path(root), k))
         states = cut[adata_sc.obs[OBS_START_CLUSTER].astype(int).to_numpy()]
         X = _ref_lognorm(adata_sc, genes) if len(genes) >= 2 else None
@@ -311,11 +320,11 @@ def _job(
         def fn() -> dict | None:
             if X is None:
                 return None
-            return _rank_markers(X, states.astype(int), genes)
+            return _rank_markers(X, states.astype(int), genes, subset)
 
         return key, fn
 
-    key = ("st", str(root), int(k), spatial.st_path)
+    key = ("st", str(root), int(k), spatial.st_path, sub)
     hard = np.asarray(spatial.hard)
 
     def fn() -> dict | None:
@@ -330,7 +339,7 @@ def _job(
                 len(hard),
             )
             return None
-        return _rank_markers(X, hard, genes)
+        return _rank_markers(X, hard, genes, subset)
 
     return key, fn
 
@@ -341,12 +350,13 @@ def _markers(
     k: int,
     spatial: SpatialContext | None,
     sc_path: str | None = None,
+    subset: frozenset[int] | None = None,
 ) -> dict | None:
     """The reference ranking (over all genes of ``sc_path`` if given), or the
-    spatial one when ``spatial`` is given (``None`` when impossible); waits for
-    it."""
+    spatial one when ``spatial`` is given (``None`` when impossible), within
+    ``subset``'s cell types if given; waits for it."""
     with st.spinner("Ranking marker genes…"):
-        return _get(*_job(adata_sc, root, k, spatial, sc_path))
+        return _get(*_job(adata_sc, root, k, spatial, sc_path, subset))
 
 
 def _markers_now(
@@ -740,12 +750,19 @@ def render_state_markers_figure(
     Dot area = fraction of the row's cells expressing the gene; dot colour = the
     row's mean lognorm expression, min-max scaled per gene across rows. With
     ``spatial`` the same plot is drawn for the ST spots, grouped by this mapper's
-    hard assignment (the ST ranking of ``_job``). ``marker_types`` keeps only
-    those types' rows and marker columns; the colour stays scaled across all
-    types, so a lone row keeps its contrast. Returns ``None`` when the ranking
-    is unavailable (see ``_job``) or no column is left.
+    hard assignment (the ST ranking of ``_job``). With two or more
+    ``marker_types`` the ranking is recomputed on those types' cells (spots)
+    alone — each vs. the rest of the selection — and the colour scaled across
+    them; a single one keeps the full ranking's row and markers, scaled across
+    all types so the lone row keeps its contrast. Returns ``None`` when the
+    ranking is unavailable (see ``_job``) or no column is left.
     """
-    mk = _markers(adata_sc, root, k, spatial, sc_path)
+    subset = (
+        frozenset(int(t) for t in marker_types)
+        if marker_types is not None and len(marker_types) >= 2
+        else None
+    )
+    mk = _markers(adata_sc, root, k, spatial, sc_path, subset)
     if mk is None:
         return None
     obs_word = "cells" if spatial is None else "spots"
