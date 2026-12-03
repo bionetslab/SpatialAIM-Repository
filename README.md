@@ -11,6 +11,8 @@ spatialaim gui
 
 ---
 
+![aim_figure](https://raw.githubusercontent.com/domipysch/SpatialAIM-Repository/main/docs/figure_1.png)
+
 **SpatialAIM** maps an **(un)annotated** scRNA-seq reference (scRNA) onto single-cell-resolution spatial transcriptomics (ST) in a **GUI** or **CLI**. For a scRNA/ST pair it:
 
 1. **Over-clusters** the scRNA reference once with Leiden into `L` start clusters.
@@ -24,15 +26,6 @@ You are invited to add and try out your mapper of choice!
 
 If you also want to start Step 1 from your own annotations,
 `--annotation` runs the sweep a second time (once per annotation) with an existing annotation's `L` cell types as the start clusters.
-
-![aim_figure](https://raw.githubusercontent.com/domipysch/SpatialAIM-Repository/main/docs/figure_1.png)
-
-## Outline
-
-- [Why SpatialAIM?](#why-spatialaim)
-- [Input data format](#input-data-format)
-- [For users](#for-users)
-- [Further documentation](#further-documentation)
 
 ## Why SpatialAIM?
 
@@ -113,10 +106,10 @@ All options (mapper, linkage, annotations, batch mode) and the output layout: [C
 
 ## Further documentation
 
-- [Batch processing](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/batch_processing.md): data layout for many pairs
-- [Validation](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/validation.md): what `spatialaim validate` checks
+- [Batch processing](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/batch_processing.md): data layout for batch processing many pairs
+- [Validation](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/validation.md): Details on what `spatialaim validate` checks
 - [Reference aligners](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/reference_aligners.md): conda environments for Tangram, TACCO and DOT
-- [GUI](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/gui.md): using the GUI and its result pages
+- [GUI](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/gui.md): using the GUI
 - [CLI](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/cli.md): every `spatialaim run` option and the output layout
 - [For developers](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/development.md): dev environment, adding a reference aligner or a criterion
 
