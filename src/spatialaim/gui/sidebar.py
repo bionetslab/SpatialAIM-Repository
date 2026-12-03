@@ -576,9 +576,8 @@ def _render_demo_sidebar() -> argparse.Namespace | None:
     pinned to what the pair output holds, so the result pages read it like a
     finished local run.
     """
-    demo.banner()
     st.sidebar.markdown(_SIDEBAR_CSS, unsafe_allow_html=True)
-    st.sidebar.title("SpatialAIM")
+    st.sidebar.title("SpatialAIM Demo")
     st.sidebar.subheader("1. Select data")
     pairs = demo.list_pairs()
     if not pairs:
@@ -715,16 +714,18 @@ _FOOTER_CSS = (
     "div[class*='st-key-feedback_btn'] button p{font-size:0.8rem;}"
     # The demo's legal links: plain dimmed text like the Feedback link, without
     # the page-link pill (also not on the page currently shown).
-    "div[class*='st-key-sidebar_footer'] a{opacity:0.5;padding:0;"
+    "div[class*='st-key-footer_legal'] a{opacity:0.5;padding:0;"
     "background:none !important;min-height:0;}"
-    "div[class*='st-key-sidebar_footer'] a:hover{opacity:1;}"
-    "div[class*='st-key-sidebar_footer'] a p,"
-    "div[class*='st-key-sidebar_footer'] a span{font-size:0.8rem;font-weight:400;}"
-    # Every footer item keeps its natural width, so each row reads left to right.
-    "div[class*='st-key-sidebar_footer'] div[class*='stElementContainer']"
+    "div[class*='st-key-footer_legal'] a:hover{opacity:1;}"
+    "div[class*='st-key-footer_legal'] a p,"
+    "div[class*='st-key-footer_legal'] a span{font-size:0.8rem;font-weight:400;}"
+    # Every footer row item keeps its natural width, so each row reads left to
+    # right (not the demo banner above them, which spans the sidebar).
+    "div[class*='st-key-footer_meta'] div[class*='stElementContainer'],"
+    "div[class*='st-key-footer_legal'] div[class*='stElementContainer']"
     "{flex:0 0 auto !important;width:auto !important;}"
-    # A hairline above the demo's footer.
-    "div[class*='st-key-sidebar_footer']:has(a){border-top:1px solid "
+    # A hairline between the demo banner and the footer rows.
+    "div[class*='st-key-footer_meta_demo']{border-top:1px solid "
     "light-dark(rgba(49,51,63,0.15),rgba(250,250,250,0.15));padding-top:0.5rem;}"
     "</style>"
 )
@@ -752,7 +753,13 @@ def render_sidebar_footer(legal_pages: list | None = None) -> None:
     """
     st.sidebar.markdown(_FOOTER_CSS, unsafe_allow_html=True)
     footer = st.sidebar.container(gap="xsmall", key="sidebar_footer")
-    row = footer.container(horizontal=True, vertical_alignment="center")
+    if demo.ACTIVE:
+        demo.banner(footer)
+    row = footer.container(
+        horizontal=True,
+        vertical_alignment="center",
+        key="footer_meta_demo" if demo.ACTIVE else "footer_meta",
+    )
     full_version = _app_version()
     row.caption(
         f"v{_release_version(full_version)}", help=f"spatial-aim {full_version}"
@@ -766,7 +773,10 @@ def render_sidebar_footer(legal_pages: list | None = None) -> None:
         _feedback_dialog()
     if legal_pages:
         legal = footer.container(
-            horizontal=True, vertical_alignment="center", gap="medium"
+            horizontal=True,
+            vertical_alignment="center",
+            gap="medium",
+            key="footer_legal",
         )
         for page in legal_pages:
             legal.page_link(page, label=page.title, width="content")

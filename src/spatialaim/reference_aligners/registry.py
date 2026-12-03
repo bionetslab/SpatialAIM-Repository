@@ -4,8 +4,8 @@ Registry of the external reference aligners and the runner that executes them.
 Adding a reference aligner is two steps:
 
   1. Write ``spatialaim/reference_aligners/run_<name>.py`` satisfying the CLI contract
-     (see ``ReferenceAligner`` / ``run_aligner`` below, or the README section
-     "Adding a reference aligner").
+     (see ``ReferenceAligner`` / ``run_aligner`` below, or the section
+     "Adding another reference aligner" in docs/development.md).
   2. Add one ``ReferenceAligner(...)`` line to ``REFERENCE_ALIGNERS``.
 
 The aligner is then available in ``spatialaim run --mapping <name>`` (in either

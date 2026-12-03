@@ -129,7 +129,7 @@ def demo_main() -> None:
     else:
         starts = data_access.list_starts(settings.pair_dir)
         pages = _pages(ViewContext(settings, {}, [], starts), starts)
-    nav = st.navigation([*pages, *legal], position="top")
+    nav = st.navigation([*pages, demo.install_page(), *legal], position="top")
     render_sidebar_footer(legal)
     nav.run()
 

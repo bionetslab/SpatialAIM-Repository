@@ -174,13 +174,104 @@ def list_pairs() -> list[DemoPair]:
     return pairs
 
 
-def banner() -> None:
-    """The notice at the top of the sidebar: what the demo is and where the tool
-    lives."""
-    st.sidebar.info(
-        "This is an online demo — browse precomputed results on public datasets. "
-        f"To run SpatialAIM on your own data, install it from [GitHub]({REPO_URL}).",
-        icon=":material/science:",
+# Colours of Streamlit's st.success box; a plain container instead, because an
+# alert keeps its body in a column beside the icon.
+_BANNER_CSS = (
+    "<style>div[class*='st-key-demo_banner']{"
+    "background:light-dark(rgba(33,195,84,0.1),rgba(61,213,109,0.2));"
+    "color:light-dark(rgb(23,114,51),rgb(223,253,233));"
+    "border-radius:0.5rem;padding:1rem;}"
+    "div[class*='st-key-demo_banner'] p{color:inherit;}"
+    # The same green behind the install page's entry in the top navigation
+    # (its href is absolute; the banner's relative link does not match).
+    "header a[href$='/install']{"
+    "background:light-dark(rgba(33,195,84,0.1),rgba(61,213,109,0.2));"
+    "border-radius:0.5rem;}</style>"
+)
+
+
+def banner(container) -> None:
+    """The notice in the sidebar footer, just above the version row: what the
+    demo is and how to install the tool. Relative link, so it also resolves under
+    a base URL path."""
+    container.markdown(_BANNER_CSS, unsafe_allow_html=True)
+    box = container.container(key="demo_banner", gap="xsmall")
+    box.markdown(":material/download: **Install SpatialAIM**")
+    box.markdown(
+        "This is an online demo for browsing through precomputed results on public "
+        "datasets. To run SpatialAIM on your own data, "
+        f"[install it for free onto your PC]({INSTALL_PATH})."
+    )
+
+
+INSTALL_PATH = "install"
+
+_INSTALL_INTRO = f"""
+SpatialAIM is an open-source Python package on [PyPI](https://pypi.org/project/spatial-aim/).
+Install it with one of the three options below; each gives you the `spatialaim` command.
+"""
+
+_INSTALL_OPTIONS = {
+    "venv (pip)": (
+        "python -m venv .venv\n"
+        "source .venv/bin/activate        # Windows: .venv\\Scripts\\activate\n"
+        "pip install spatial-aim"
+    ),
+    "pixi": (
+        "pixi init spatialaim && cd spatialaim\n"
+        'pixi add "python>=3.11"\n'
+        "pixi add --pypi spatial-aim\n"
+        "pixi shell"
+    ),
+    "conda": (
+        "conda create -n spatialaim python=3.12 pip\n"
+        "conda activate spatialaim\n"
+        "pip install spatial-aim"
+    ),
+}
+
+_INSTALL_USAGE = f"""
+#### Run it
+Start the GUI shown in this demo with
+
+```bash
+spatialaim gui
+```
+
+or run SpatialAIM from the command line with `spatialaim run` (`spatialaim --help` lists every option).
+
+#### Reference aligners
+The built-in mappers nearest-centroid and wann need nothing else.
+To map with Tangram, TACCO or DOT, you have to have [conda](https://conda-forge.org/download/) installed.
+Create the aligners environments as described in [Reference aligners]({REPO_URL}/blob/main/docs/reference_aligners.md).
+
+#### Source
+Source code and documentation are on [GitHub]({REPO_URL}).
+
+#### Help
+If you have any issues with installing or running SpatialAIM, please reach out to
+[dominik.pysch@fau.de](mailto:dominik.pysch@fau.de).
+"""
+
+
+def _install_view() -> None:
+    st.title("Install SpatialAIM")
+    st.markdown(_INSTALL_INTRO)
+    for tab, (label, code) in zip(
+        st.tabs(list(_INSTALL_OPTIONS)), _INSTALL_OPTIONS.items()
+    ):
+        with tab:
+            st.code(code, language="bash")
+    st.markdown(_INSTALL_USAGE)
+
+
+def install_page():
+    """How to install SpatialAIM, a visible page of the demo's navigation."""
+    return st.Page(
+        _install_view,
+        title="Install SpatialAIM",
+        icon=":material/download:",
+        url_path=INSTALL_PATH,
     )
 
 
