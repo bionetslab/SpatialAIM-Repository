@@ -4,18 +4,18 @@ Run SpatialAIM via CLI on a single pair or in batch mode.
 
 ## Mapper
 
-The spot→state mapper is chosen with argument `--mapping`:
+The spatial cell → state mapper is chosen with argument `--mapping`:
 
-- **`nearest_centroid`** (default): Per spot, select the cell state by highest cosine similarity between the state's centroid and the spot's expression. One-hot assignment by default.
-- **`wann`**: Weighted Adaptive Nearest Neighbor (Di Salvo et al., TMLR 2025): each reference cell gets a label-reliability score; each spot inherits the neighbourhood size of its nearest reference cell and votes over its nearest neighbours (labelled single reference cells by cosine distance) weighted by reliability.
-- **`tangram` / `tacco` / `dot`**: delegate the spot→state step to given external aligner (one alignment per `K`, run in its own conda env; slower). Requires the corresponding reference env (see [Reference aligners](reference_aligners.md)).
+- **`nearest_centroid`** (default): Per spot, select the cell state by highest cosine similarity between the state's centroid and the cell's expression. One-hot assignment by default.
+- **`wann`**: Weighted Adaptive Nearest Neighbor ([Di Salvo et al., TMLR 2025](https://arxiv.org/abs/2408.14358)): each reference cell gets a label-reliability score; each spatial cell inherits the neighbourhood size of its nearest reference cell and votes over its nearest neighbours (labelled single reference cells by cosine distance) weighted by reliability.
+- **`tangram` / `tacco` / `dot`**: delegate the spatial cell → state step to given external aligner (one alignment per `K`, run in its own conda env; slower). Requires the corresponding reference env (see [Reference aligners](reference_aligners.md)).
 
 ## Linkage
 
 The linkage of the agglomeration tree over the start clusters is chosen with `--linkage_method`:
 
-- **`average`** (default): UPGMA — average pairwise distance; no size term, tends to peel small tight groups off a growing dominant state.
-- **`ward`**: Ward's criterion (R's `ward.D`); carries a size term and tends to produce balanced states.
+- **`average`** (default): UPGMA — average pairwise distance; no size term.
+- **`ward`**: Ward's criterion (R's `ward.D`); carries a size term and tends to produce more balanced states.
 
 ## Start clusters
 
@@ -24,9 +24,6 @@ Pass `--annotation <obs_column> [<obs_column> ...]` to additionally start from p
 and once per annotation, whose cell types become the start clusters (`K` sweeps from the number of annotated types down).
 Every annotation must label every cell; a missing column or an unlabelled cell is an error (in batch mode, that pair fails).
 `--no_leiden_start` skips the Leiden sweep, so only the `--annotation` starts run (the reference scaffold is still built or reused).
-
-**Annotation-based baseline:** there is no separate command for it: `spatialaim run --annotation <obs_column>` covers it.
-The annotated types become the start clusters, and the sweep's **`K` = number-of-types** level is the baseline.
 
 ## Single pair
 
