@@ -5,6 +5,7 @@
 ```bash
 # Install from PyPi
 pip install spatial-aim
+
 # Run GUI
 spatialaim gui
 ```
