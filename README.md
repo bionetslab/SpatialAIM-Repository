@@ -1,5 +1,9 @@
 # 🎯 SpatialAIM — Annotation-Independent Mapping
 
+**Online demo**
+
+View our online demo at [spatial-aim.app](https://spatial-aim.app/).
+
 **Quick install**
 
 ```bash
