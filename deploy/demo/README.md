@@ -68,21 +68,15 @@ workflow run). The pages are linked from the sidebar footer on every page (`/imp
 ## 4. Run
 
 ```bash
-docker run -d --name spatialaim-demo --restart unless-stopped -p 127.0.0.1:8501:8501 -v /testmount2/zi69hebi/spatialaim-demo/data:/data:ro --read-only --tmpfs /tmp --memory 16g --cpus 4 ghcr.io/bionetslab/spatialaim-demo:latest
+docker run -d --name spatialaim-demo --restart unless-stopped -p 8501:8501 -v /testmount2/zi69hebi/spatialaim-demo/data:/data:ro --read-only --tmpfs /tmp --memory 16g --cpus 4 ghcr.io/bionetslab/spatialaim-demo:latest
 ```
-
-The container serves plain HTTP on port 8501; `127.0.0.1:` keeps it reachable only for the
-reverse proxy on the same host (drop it if the proxy runs elsewhere). The proxy must forward
-WebSockets (Streamlit's `/_stcore/stream`). If it keeps access logs, the privacy policy has to
-say so.
-
-Health: `docker ps` shows the status of the image's healthcheck on `/_stcore/health`.
 
 ### Check via SSH port forwarding
 
 ```bash
 ssh -N -L 8501:127.0.0.1:8501 <user>@<server>
 ```
+
 
 ## 5. Sizing and limits
 
@@ -91,7 +85,7 @@ ssh -N -L 8501:127.0.0.1:8501 <user>@<server>
   reference loads its scaffold from disk (seconds for small references, longer for the large ones).
 - Memory: plan for the largest reference's scaffold × 4 plus headroom; 16 GB is the starting
   point, watch `docker stats` and adjust `--memory`.
-- Streamlit has no limit on concurrent sessions; rate limiting, if needed, belongs in the proxy.
+- Streamlit has no limit on concurrent sessions; rate limiting, if needed, belongs in the load balancer.
 
 ## 6. Updating
 
