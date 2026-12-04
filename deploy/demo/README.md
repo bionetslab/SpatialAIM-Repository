@@ -49,11 +49,11 @@ published GitHub Release (tags `<version>` and `latest`) and on a manual run (ta
 `sha-<commit>`); pull requests touching the image only build it.
 
 ```bash
-docker pull ghcr.io/domipysch/spatialaim-demo:latest
+docker pull ghcr.io/bionetslab/spatialaim-demo:latest
 ```
 
 ```bash
-docker build -f deploy/demo/Dockerfile -t ghcr.io/domipysch/spatialaim-demo:latest --build-arg SPATIALAIM_VERSION=1.4.0 .
+docker build -f deploy/demo/Dockerfile -t ghcr.io/bionetslab/spatialaim-demo:latest --build-arg SPATIALAIM_VERSION=1.4.0 .
 ```
 
 The build downloads Plotly.js 2.35.2 from jsDelivr once; the running container needs no
@@ -68,7 +68,7 @@ workflow run). The pages are linked from the sidebar footer on every page (`/imp
 ## 4. Run
 
 ```bash
-docker run -d --name spatialaim-demo --restart unless-stopped -p 127.0.0.1:8501:8501 -v /testmount2/zi69hebi/spatialaim-demo/data:/data:ro --read-only --tmpfs /tmp --memory 16g --cpus 4 ghcr.io/domipysch/spatialaim-demo:latest
+docker run -d --name spatialaim-demo --restart unless-stopped -p 127.0.0.1:8501:8501 -v /testmount2/zi69hebi/spatialaim-demo/data:/data:ro --read-only --tmpfs /tmp --memory 16g --cpus 4 ghcr.io/bionetslab/spatialaim-demo:latest
 ```
 
 The container serves plain HTTP on port 8501; `127.0.0.1:` keeps it reachable only for the
