@@ -42,7 +42,7 @@ DATASETS_DIR = DATA_ROOT / "datasets"
 RESULTS_DIR = DATA_ROOT / "results"
 LEGAL_DIR = Path(os.environ.get(LEGAL_ENV) or DATA_ROOT / "legal")
 
-REPO_URL = "https://github.com/domipysch/SpatialAIM-Repository"
+REPO_URL = "https://github.com/bionetslab/SpatialAIM-Repository"
 
 # Plotly.js for the client-side plot components, served by Streamlit's static
 # file serving (``static/`` next to app.py) instead of a CDN, so a visitor's

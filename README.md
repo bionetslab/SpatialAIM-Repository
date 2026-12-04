@@ -16,7 +16,7 @@ spatialaim gui
 
 ---
 
-![aim_figure](https://raw.githubusercontent.com/domipysch/SpatialAIM-Repository/main/docs/figure_1.png)
+![aim_figure](https://raw.githubusercontent.com/bionetslab/SpatialAIM-Repository/main/docs/figure_1.png)
 
 **SpatialAIM** maps an **(un)annotated** scRNA-seq reference (scRNA) onto single-cell-resolution spatial transcriptomics (ST) in a **GUI** or **CLI**. For a scRNA/ST pair it:
 
@@ -37,7 +37,7 @@ If you also want to start Step 1 from your own annotations,
 Conventional mapping methods blindly map a **pre-annotated** scRNA reference onto spots, even if there is not enough signal in the spatial data to reliably distinguish between them.
 The hierarchical cell type clustering is based on both the scRNA and the ST data at hand. The user can find a cell type granularity that can be mapped reliably.
 
-![aim_gui](https://raw.githubusercontent.com/domipysch/SpatialAIM-Repository/main/docs/aim_gui.gif)
+![aim_gui](https://raw.githubusercontent.com/bionetslab/SpatialAIM-Repository/main/docs/aim_gui.gif)
 
 ## Input data format
 
@@ -46,7 +46,7 @@ To run SpatialAIM, you need a pair of a scRNA dataset and a ST dataset, both as 
 - **scRNA `<Name>.h5ad`**: `X` = raw counts (cells × genes);  `var_names` = **uppercase** gene symbols.
 - **ST `<Name>.h5ad`**: `X` = raw counts (spots × genes);  `var_names` = **uppercase** gene symbols; `obsm["spatial"]` = (x, y)-coordinates of the spots: (n_spots × 2).
 
-To process many pairs at once, see [Batch processing](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/batch_processing.md).
+To process many pairs at once, see [Batch processing](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/batch_processing.md).
 
 ## For users
 
@@ -79,7 +79,7 @@ pip install spatial-aim
 This installs the command `spatialaim`, with subcommands (`spatialaim --help`).
 You can now already run `spatialaim` with the baseline mappers (nearest-centroid, wann).
 
-To use the reference aligners (Tangram, TACCO, DOT), you additionally need conda and one environment per aligner: see [Reference aligners](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/reference_aligners.md).
+To use the reference aligners (Tangram, TACCO, DOT), you additionally need conda and one environment per aligner: see [Reference aligners](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/reference_aligners.md).
 
 ### Validate a dataset pair (`spatialaim validate`)
 
@@ -89,7 +89,7 @@ Check whether your data meets the main requirements.
 spatialaim validate --scdata path/to/sc.h5ad --stdata path/to/st.h5ad [--segmentation path/to/mask.tif]
 ```
 
-Validating every pair of a `pairs.csv` and the full list of checks: [Validation](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/validation.md).
+Validating every pair of a `pairs.csv` and the full list of checks: [Validation](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/validation.md).
 
 ### Run via GUI (`spatialaim gui`)
 
@@ -99,7 +99,7 @@ Interactive [Streamlit](https://streamlit.io) app to run SpatialAIM from the bro
 spatialaim gui [--server_port 8501]
 ```
 
-How to use it, the result pages and the optional segmentation mask: [GUI](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/gui.md).
+How to use it, the result pages and the optional segmentation mask: [GUI](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/gui.md).
 
 ### Run via CLI (`spatialaim run`)
 
@@ -107,16 +107,16 @@ How to use it, the result pages and the optional segmentation mask: [GUI](https:
 spatialaim run --scdata path/to/sc.h5ad --stdata path/to/st.h5ad --output_dir path/to/out_dir
 ```
 
-All options (mapper, linkage, annotations, batch mode) and the output layout: [CLI](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/cli.md).
+All options (mapper, linkage, annotations, batch mode) and the output layout: [CLI](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/cli.md).
 
 ## Further documentation
 
-- [Batch processing](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/batch_processing.md): data layout for batch processing many pairs
-- [Validation](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/validation.md): Details on what `spatialaim validate` checks
-- [Reference aligners](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/reference_aligners.md): conda environments for Tangram, TACCO and DOT
-- [GUI](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/gui.md): using the GUI
-- [CLI](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/cli.md): every `spatialaim run` option and the output layout
-- [For developers](https://github.com/domipysch/SpatialAIM-Repository/blob/main/docs/development.md): dev environment, adding a reference aligner or a criterion
+- [Batch processing](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/batch_processing.md): data layout for batch processing many pairs
+- [Validation](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/validation.md): Details on what `spatialaim validate` checks
+- [Reference aligners](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/reference_aligners.md): conda environments for Tangram, TACCO and DOT
+- [GUI](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/gui.md): using the GUI
+- [CLI](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/cli.md): every `spatialaim run` option and the output layout
+- [For developers](https://github.com/bionetslab/SpatialAIM-Repository/blob/main/docs/development.md): dev environment, adding a reference aligner or a criterion
 
 ## Feedback & Contributions
 

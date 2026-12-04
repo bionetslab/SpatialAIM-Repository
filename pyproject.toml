@@ -69,7 +69,7 @@ dev = [
 spatialaim = "spatialaim.cli:main"
 
 [project.urls]
-Repository = "https://github.com/domipysch/SpatialAIM-Repository"
+Repository = "https://github.com/bionetslab/SpatialAIM-Repository"
 
 [tool.setuptools.packages.find]
 where = ["src"]

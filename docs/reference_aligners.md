@@ -6,9 +6,9 @@ SpatialAIM runs each aligner out-of-process in its own environment via `conda ru
 
 | Method  | Environment   | Command                                                                                                                                                                              |
 | ------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tangram | `tangram_env` | `conda env create -f https://raw.githubusercontent.com/domipysch/SpatialAIM-Repository/main/src/spatialaim/reference_aligners/environment_tangram.yml`                                                        |
-| TACCO   | `tacco_env`   | `conda env create -f https://raw.githubusercontent.com/domipysch/SpatialAIM-Repository/main/src/spatialaim/reference_aligners/environment_tacco.yml`                                                          |
-| DOT     | `dot_env`     | `conda env create -f https://raw.githubusercontent.com/domipysch/SpatialAIM-Repository/main/src/spatialaim/reference_aligners/environment_dot.yml` then `Rscript -e "remotes::install_github('saezlab/DOT')"` |
+| Tangram | `tangram_env` | `conda env create -f https://raw.githubusercontent.com/bionetslab/SpatialAIM-Repository/main/src/spatialaim/reference_aligners/environment_tangram.yml`                                                        |
+| TACCO   | `tacco_env`   | `conda env create -f https://raw.githubusercontent.com/bionetslab/SpatialAIM-Repository/main/src/spatialaim/reference_aligners/environment_tacco.yml`                                                          |
+| DOT     | `dot_env`     | `conda env create -f https://raw.githubusercontent.com/bionetslab/SpatialAIM-Repository/main/src/spatialaim/reference_aligners/environment_dot.yml` then `Rscript -e "remotes::install_github('saezlab/DOT')"` |
 
 The env `.yml` files live in [`src/spatialaim/reference_aligners/`](../src/spatialaim/reference_aligners).
 
